@@ -62,6 +62,24 @@ def main():
             'glibc': '2.41',
             'systemd': '256.4-2ubuntu3',
             'gnome-shell': '48.0-1ubuntu1'
+        },
+        'solus': {
+            'pkg_count': 12000,
+            'kernel': '7.3.7-376',
+            'gcc': '15.2.0-95',
+            'python3': '3.14.10-83',
+            'glibc': '2.44-148',
+            'systemd': '261.5-195',
+            'gnome-shell': '51.2-150'
+        },
+        'voidlinux': {
+            'pkg_count': 14800,
+            'kernel': '6.18.66_1',
+            'gcc': '14.2.1+20250405_4',
+            'python3': '3.14.10_1',
+            'glibc': '2.41_1',
+            'systemd': 'N/A',
+            'gnome-shell': '48.7_1'
         }
     }
     
@@ -85,12 +103,12 @@ def main():
             info['pkg_count'] += pkg_growth
             
             # Updates count
-            if distro in ('archlinux', 'opensuse-tumbleweed'):
+            if distro in ('archlinux', 'opensuse-tumbleweed', 'voidlinux'):
                 updated = random.randint(10, 150)
                 new_pkgs = random.randint(1, 10)
                 removed = random.randint(0, 5)
-            elif distro == 'opensuse-slowroll':
-                # Slowroll updates in batches
+            elif distro in ('opensuse-slowroll', 'solus'):
+                # Slowroll and Solus update in weekly batches
                 if i % 7 == 0:
                     updated = random.randint(100, 400)
                     new_pkgs = random.randint(5, 25)

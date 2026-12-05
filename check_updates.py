@@ -3,8 +3,10 @@ import os
 import sys
 import json
 import gzip
+import bz2
 import tarfile
 import lzma
+import plistlib
 import xml.etree.ElementTree as ET
 import urllib.request
 import urllib.parse
@@ -202,6 +204,87 @@ def parse_debian_packages(file_path):
             packages[current_pkg['Package']] = (current_pkg.get('Version', ''), int(current_pkg.get('Size', '0') or '0'))
     return packages
 
+# Parse Solus eopkg-index.xml(.xz/.bz2) (stream-based)
+def parse_solus_index(file_path):
+    packages = {}
+    f = None
+    try:
+        if file_path.endswith('.xz'):
+            f = lzma.open(file_path, 'rb')
+        elif file_path.endswith('.bz2'):
+            f = bz2.open(file_path, 'rb')
+        elif file_path.endswith('.gz'):
+            f = gzip.open(file_path, 'rb')
+        else:
+            f = open(file_path, 'rb')
+
+        for event, elem in ET.iterparse(f, events=('end',)):
+            if elem.tag == 'Package':
+                name_el = elem.find('Name')
+                if name_el is not None and name_el.text:
+                    name = name_el.text.strip()
+                    version = ''
+                    hist = elem.find('History')
+                    if hist is not None:
+                        updates = hist.findall('Update')
+                        if updates:
+                            latest = max(updates, key=lambda u: int(u.attrib.get('release', '0') or '0'))
+                            ver = (latest.findtext('Version') or '').strip()
+                            rel = latest.attrib.get('release', '').strip()
+                            version = f"{ver}-{rel}" if rel else ver
+                    size_text = elem.findtext('PackageSize') or '0'
+                    size = int(size_text.strip() or '0')
+                    packages[name] = (version, size)
+                elem.clear()
+    finally:
+        if f is not None:
+            f.close()
+    return packages
+
+# Parse Void Linux x86_64-repodata (tar archive containing index.plist)
+def parse_void_repodata(file_path):
+    packages = {}
+    temp_tar = None
+    try:
+        with open(file_path, 'rb') as probe:
+            magic = probe.read(4)
+
+        tar_path = file_path
+        if magic == b'\x28\xb5\x2f\xfd':
+            temp_tar = file_path + '.tar'
+            try:
+                subprocess.run(['zstd', '-d', '-f', '-o', temp_tar, file_path], check=True, capture_output=True)
+                tar_path = temp_tar
+            except FileNotFoundError:
+                raise RuntimeError("zstd CLI command not found. Please install zstd.")
+
+        mode = 'r:' if temp_tar else 'r:*'
+        with tarfile.open(tar_path, mode) as tar:
+            member = None
+            for m in tar.getmembers():
+                if m.name in ('index.plist', './index.plist') or m.name.endswith('/index.plist'):
+                    member = m
+                    break
+            if member is None:
+                raise ValueError("index.plist not found in Void repodata archive")
+            f = tar.extractfile(member)
+            if f is None:
+                raise ValueError("Failed to extract index.plist from Void repodata archive")
+            plist_data = plistlib.load(f)
+
+        for pkg_name, info in plist_data.items():
+            pkgver = info.get('pkgver', '')
+            if pkgver.startswith(pkg_name + '-'):
+                version = pkgver[len(pkg_name) + 1:]
+            else:
+                version = pkgver
+            size = int(info.get('filename-size', 0) or 0)
+            packages[pkg_name] = (version, size)
+    finally:
+        if temp_tar and os.path.exists(temp_tar):
+            os.remove(temp_tar)
+    return packages
+
 # High-level crawler function for each distro
 def crawl_distro(distro, config):
     print(f"\n--- Crawling {distro} ---")
@@ -291,6 +374,42 @@ def crawl_distro(distro, config):
                 finally:
                     if os.path.exists(tmp_path):
                         os.remove(tmp_path)
+
+    elif config['type'] == 'solus':
+        for url in config['urls']:
+            print(f"Downloading Solus index: {url}")
+            if url.endswith('.xz'):
+                suffix = '.xml.xz'
+            elif url.endswith('.bz2'):
+                suffix = '.xml.bz2'
+            elif url.endswith('.gz'):
+                suffix = '.xml.gz'
+            else:
+                suffix = '.xml'
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+                tmp_path = tmp.name
+            try:
+                download_file(url, tmp_path)
+                packages = parse_solus_index(tmp_path)
+                print(f"Parsed {len(packages)} packages.")
+                merged_packages.update(packages)
+            finally:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+
+    elif config['type'] == 'void':
+        for url in config['urls']:
+            print(f"Downloading Void repodata: {url}")
+            with tempfile.NamedTemporaryFile(suffix='.repodata', delete=False) as tmp:
+                tmp_path = tmp.name
+            try:
+                download_file(url, tmp_path)
+                packages = parse_void_repodata(tmp_path)
+                print(f"Parsed {len(packages)} packages.")
+                merged_packages.update(packages)
+            finally:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
                         
     return merged_packages
 
@@ -377,7 +496,9 @@ def extract_key_versions(packages, distro):
             'opensuse-slowroll': 'kernel-default',
             'opensuse-leap': 'kernel-default',
             'fedora': 'kernel',
-            'ubuntu': 'linux-generic'
+            'ubuntu': 'linux-generic',
+            'solus': ['linux-current', 'linux-lts'],
+            'voidlinux': ['linux', 'linux-lts']
         },
         'systemd': {
             'archlinux': 'systemd',
@@ -385,7 +506,9 @@ def extract_key_versions(packages, distro):
             'opensuse-slowroll': 'systemd',
             'opensuse-leap': 'systemd',
             'fedora': 'systemd',
-            'ubuntu': 'systemd'
+            'ubuntu': 'systemd',
+            'solus': 'systemd',
+            'voidlinux': []
         },
         'python3': {
             'archlinux': 'python',
@@ -393,7 +516,9 @@ def extract_key_versions(packages, distro):
             'opensuse-slowroll': ['python315', 'python314', 'python313', 'python312', 'python311', 'python3'],
             'opensuse-leap': ['python315', 'python314', 'python313', 'python312', 'python311', 'python3'],
             'fedora': 'python3',
-            'ubuntu': 'python3'
+            'ubuntu': 'python3',
+            'solus': 'python3',
+            'voidlinux': 'python3'
         },
         'gcc': {
             'archlinux': 'gcc',
@@ -401,7 +526,9 @@ def extract_key_versions(packages, distro):
             'opensuse-slowroll': 'gcc',
             'opensuse-leap': 'gcc',
             'fedora': 'gcc',
-            'ubuntu': 'gcc'
+            'ubuntu': 'gcc',
+            'solus': 'gcc',
+            'voidlinux': 'gcc'
         },
         'glibc': {
             'archlinux': 'glibc',
@@ -409,7 +536,9 @@ def extract_key_versions(packages, distro):
             'opensuse-slowroll': 'glibc',
             'opensuse-leap': 'glibc',
             'fedora': 'glibc',
-            'ubuntu': 'libc6'
+            'ubuntu': 'libc6',
+            'solus': 'glibc',
+            'voidlinux': 'glibc'
         },
         'gnome-shell': {
             'archlinux': 'gnome-shell',
@@ -417,7 +546,9 @@ def extract_key_versions(packages, distro):
             'opensuse-slowroll': 'gnome-shell',
             'opensuse-leap': 'gnome-shell',
             'fedora': 'gnome-shell',
-            'ubuntu': 'gnome-shell'
+            'ubuntu': 'gnome-shell',
+            'solus': 'gnome-shell',
+            'voidlinux': 'gnome-shell'
         },
         'wayland': {
             'archlinux': 'wayland',
@@ -425,7 +556,9 @@ def extract_key_versions(packages, distro):
             'opensuse-slowroll': 'wayland',
             'opensuse-leap': 'wayland',
             'fedora': 'wayland',
-            'ubuntu': 'wayland'
+            'ubuntu': 'wayland',
+            'solus': 'wayland',
+            'voidlinux': 'wayland'
         },
         'bash': {
             'archlinux': 'bash',
@@ -433,13 +566,15 @@ def extract_key_versions(packages, distro):
             'opensuse-slowroll': 'bash',
             'opensuse-leap': 'bash',
             'fedora': 'bash',
-            'ubuntu': 'bash'
+            'ubuntu': 'bash',
+            'solus': 'bash',
+            'voidlinux': 'bash'
         }
     }
     
     versions = {}
     for sw, dist_map in mapping.items():
-        pkg_names = dist_map.get(distro)
+        pkg_names = dist_map.get(distro) or []
         if isinstance(pkg_names, str):
             pkg_names = [pkg_names]
             
@@ -449,6 +584,13 @@ def extract_key_versions(packages, distro):
                 version_found = packages[pkg_name][0]
                 break
         versions[sw] = version_found
+
+    if distro == 'voidlinux' and versions.get('kernel', 'N/A') != 'N/A':
+        meta_ver = versions['kernel'].split('_')[0]
+        series_pkg = f"linux{meta_ver}"
+        if series_pkg in packages:
+            versions['kernel'] = packages[series_pkg][0]
+
     return versions
 
 # Format byte sizes human-readably
@@ -509,8 +651,8 @@ def update_history_summary(today_str, current_stats, current_versions, detailed_
         data['latest_changelog'] = {}
         
     # Add today's statistics and versions
-    data['history'][today_str] = current_stats
-    data['versions'][today_str] = current_versions
+    data['history'].setdefault(today_str, {}).update(current_stats)
+    data['versions'].setdefault(today_str, {}).update(current_versions)
     
     # Store detailed changelog for the latest run
     for distro, changelog in detailed_changelogs.items():
@@ -627,6 +769,19 @@ def main():
             'base': 'http://archive.ubuntu.com/ubuntu/',
             'dists': ['resolute', 'resolute-updates', 'resolute-security'],
             'components': ['main', 'restricted', 'universe', 'multiverse']
+        },
+        'solus': {
+            'type': 'solus',
+            'urls': [
+                'https://cdn.getsol.us/repo/polaris/eopkg-index.xml.xz'
+            ]
+        },
+        'voidlinux': {
+            'type': 'void',
+            'urls': [
+                'https://repo-default.voidlinux.org/current/x86_64-repodata',
+                'https://repo-default.voidlinux.org/current/nonfree/x86_64-repodata'
+            ]
         }
     }
     
@@ -734,7 +889,7 @@ def main():
                 'error': str(e)
             }
             
-    max_workers = min(len(distros), 6)
+    max_workers = min(len(distros), 8)
     print(f"Starting parallel crawl with ThreadPoolExecutor (max_workers={max_workers})...")
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = [executor.submit(process_single_distro, item) for item in distros.items()]
