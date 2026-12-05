@@ -2122,6 +2122,57 @@
         "removed": 0,
         "size_bytes": 0
       }
+    },
+    "2026-12-05": {
+      "solus": {
+        "package_count": 11928,
+        "updated": 0,
+        "new": 0,
+        "removed": 0,
+        "size_bytes": 0
+      },
+      "opensuse-slowroll": {
+        "package_count": 53010,
+        "updated": 0,
+        "new": 0,
+        "removed": 0,
+        "size_bytes": 0
+      },
+      "fedora": {
+        "package_count": 70660,
+        "updated": 0,
+        "new": 0,
+        "removed": 0,
+        "size_bytes": 0
+      },
+      "voidlinux": {
+        "package_count": 14876,
+        "updated": 0,
+        "new": 0,
+        "removed": 0,
+        "size_bytes": 0
+      },
+      "opensuse-leap": {
+        "package_count": 37512,
+        "updated": 0,
+        "new": 0,
+        "removed": 0,
+        "size_bytes": 0
+      },
+      "ubuntu": {
+        "package_count": 80997,
+        "updated": 0,
+        "new": 0,
+        "removed": 0,
+        "size_bytes": 0
+      },
+      "archlinux": {
+        "package_count": 15617,
+        "updated": 0,
+        "new": 0,
+        "removed": 0,
+        "size_bytes": 0
+      }
     }
   },
   "versions": {
@@ -5114,6 +5165,78 @@
         "wayland": "N/A",
         "bash": "5.3-2ubuntu1"
       }
+    },
+    "2026-12-05": {
+      "solus": {
+        "kernel": "7.3.7-376",
+        "systemd": "261.5-195",
+        "python3": "3.14.10-83",
+        "gcc": "15.2.0-95",
+        "glibc": "2.44-148",
+        "gnome-shell": "51.2-150",
+        "wayland": "1.26.0-37",
+        "bash": "5.3.20-93"
+      },
+      "opensuse-slowroll": {
+        "kernel": "7.3.1-1.1",
+        "systemd": "261.4-1.1",
+        "python3": "3.15.2-1.1",
+        "gcc": "16-1.1",
+        "glibc": "2.44-3.1",
+        "gnome-shell": "51.1-1.1",
+        "wayland": "N/A",
+        "bash": "5.3.20-10.1"
+      },
+      "fedora": {
+        "kernel": "7.3.6-200.fc44",
+        "systemd": "259.10-1.fc44",
+        "python3": "3.14.10-2.fc44",
+        "gcc": "16.2.1-3.fc44",
+        "glibc": "2.43-9.fc44",
+        "gnome-shell": "50.6-1.fc44",
+        "wayland": "N/A",
+        "bash": "5.3.9-3.fc44"
+      },
+      "voidlinux": {
+        "kernel": "6.18.66_1",
+        "systemd": "N/A",
+        "python3": "3.14.10_1",
+        "gcc": "14.2.1+20250405_4",
+        "glibc": "2.41_1",
+        "gnome-shell": "48.7_1",
+        "wayland": "1.26.0_1",
+        "bash": "5.3_2"
+      },
+      "opensuse-leap": {
+        "kernel": "6.12.0-160000.9.1",
+        "systemd": "257.7-160000.2.2",
+        "python3": "3.13.5-160000.2.2",
+        "gcc": "15-160000.2.2",
+        "glibc": "2.40-160000.7.1",
+        "gnome-shell": "48.4-160000.2.1",
+        "wayland": "N/A",
+        "bash": "5.2.37-160000.2.2"
+      },
+      "ubuntu": {
+        "kernel": "7.0.0-44.44",
+        "systemd": "259.5-0ubuntu3.4",
+        "python3": "3.14.3-0ubuntu2",
+        "gcc": "4:15.2.0-5ubuntu1",
+        "glibc": "2.43-2ubuntu2.7",
+        "gnome-shell": "50.1-0ubuntu1.5",
+        "wayland": "N/A",
+        "bash": "5.3-2ubuntu1"
+      },
+      "archlinux": {
+        "kernel": "7.3.6.arch1-2",
+        "systemd": "262.2-1",
+        "python3": "3.14.10-1",
+        "gcc": "16.2.1+r23+gd564253eb6c8-1",
+        "glibc": "2.44+r78+gfcfb867c58ab-1",
+        "gnome-shell": "1:51.2-1",
+        "wayland": "1.26.0-1",
+        "bash": "5.3.20-1"
+      }
     }
   },
   "latest_changelog": {
@@ -5143,6 +5266,16 @@
       "removed": []
     },
     "ubuntu": {
+      "updated": [],
+      "new": [],
+      "removed": []
+    },
+    "solus": {
+      "updated": [],
+      "new": [],
+      "removed": []
+    },
+    "voidlinux": {
       "updated": [],
       "new": [],
       "removed": []
